@@ -55,3 +55,4 @@ jobs:
           jq -r '.data.sim.trades[]? | "  \(.exitTime/1000|todate) \(.side) \(.instId) \(.timeframe) entrada \(.entryPrice) saída \(.exitPrice) \(.exitReason) líquido \(.netPnl)"' estado.json || true
           jq -r '.data.demo.log[]? | "  demo \(.ts/1000|todate) ok=\(.ok) \(.msg)"' estado.json | head -40 || true
           jq -r '.data.analyst.log[]? | select(.type=="alerta") | "  alerta \(.ts/1000|todate) \(.msg)"' estado.json | head -10 || true
+          jq -r '.data.analyst.signals[]? | select(.closeTime > 1797300000000 and .closeTime < 1797550000000) | "  sinal \(.closeTime/1000|todate) \(.side) \(.instId) \(.tf) preço \(.price) rsi \(.rsi) tend=\(.blockedByTrend // false) rsiBloq=\(.blockedByRsi // false) -> \([.decisions[]?.reason]|join(" | "))"' estado.json | head -40 || true
