@@ -51,3 +51,7 @@ jobs:
           sleep 5
           curl -s -m 30 "https://$PROJECT_REF.supabase.co/functions/v1/bot-cycle?forceFunctionRegion=sa-east-1" > estado.json || true
           jq -r 'if .ok then (.data // {}) | "execuções: \(.runs) · última OK: \((.lastOkAt // 0) / 1000 | todate) · simulador: \(.sim.mode) · posição: \(.sim.position.instId // "nenhuma") · erro: \(.analyst.lastError // "-") · logs de config: \([.sim.log[]? | select(.msg | test("Configurações do simulador"))] | length) · último log demo: \(.demo.log[0].msg // "-")" else "ERRO: \(.error)" end' estado.json || head -c 400 estado.json
+          jq -r '.data.sim as $s | "operações: \($s.trades|length) · saldo fictício: \($s.balance) (inicial \($s.config.initialCapital)) · líquido total: \([$s.trades[].netPnl]|add // 0)"' estado.json || true
+          jq -r '.data.sim.trades[]? | "  \(.exitTime/1000|todate) \(.side) \(.instId) \(.timeframe) entrada \(.entryPrice) saída \(.exitPrice) \(.exitReason) líquido \(.netPnl)"' estado.json || true
+          jq -r '.data.demo.log[]? | "  demo \(.ts/1000|todate) ok=\(.ok) \(.msg)"' estado.json | head -40 || true
+          jq -r '.data.analyst.log[]? | select(.type=="alerta") | "  alerta \(.ts/1000|todate) \(.msg)"' estado.json | head -10 || true
