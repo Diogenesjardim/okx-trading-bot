@@ -1,0 +1,29 @@
+name: Ver estado do robô na nuvem
+
+# Só leitura: consulta a função bot-cycle (GET) e imprime um resumo. Não publica nada.
+on:
+  workflow_dispatch:
+    inputs:
+      desde:
+        description: 'Mostrar sinais a partir desta data (AAAA-MM-DD)'
+        required: false
+        default: ''
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'puwrgxthizmydhzvdpvh' }}
+      DESDE: ${{ github.event.inputs.desde }}
+    steps:
+      - name: Resumo
+        run: |
+          curl -s -m 30 "https://$PROJECT_REF.supabase.co/functions/v1/bot-cycle?forceFunctionRegion=sa-east-1" > e.json
+          jq -r 'if .ok then .data | "execuções: \(.runs) · última OK: \((.lastOkAt // 0)/1000|todate) · simulador: \(.sim.mode) · posição: \(.sim.position.instId // "nenhuma") · saldo fictício: \(.sim.balance) · operações: \(.sim.trades|length)" else "ERRO: \(.error)" end' e.json
+          echo "== Operações"
+          jq -r '.data.sim.trades[]? | "\(.exitTime/1000|todate) \(.side) \(.instId) \(.timeframe) entrada \(.entryPrice) saída \(.exitPrice) \(.exitReason)"' e.json
+          echo "== Ordens na Demo"
+          jq -r '.data.demo.log[]? | "\(.ts/1000|todate) ok=\(.ok) \(.msg)"' e.json | head -40
+          echo "== Sinais"
+          D=${DESDE:-1970-01-01}
+          jq -r --arg d "$D" '($d+"T00:00:00Z"|fromdateiso8601*1000) as $t | .data.analyst.signals[]? | select(.closeTime >= $t) | "\(.closeTime/1000|todate) \(.side) \(.instId) \(.tf) preço \(.price) RSI \(.rsi) tendência_bloq=\(.blockedByTrend // false) rsi_bloq=\(.blockedByRsi // false) -> \([.decisions[]?.reason]|join(" | "))"' e.json | head -80
